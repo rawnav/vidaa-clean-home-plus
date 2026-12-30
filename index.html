@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#122034">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Clean Home Plus</title>
+<link rel="icon" href="home.svg">
+<link rel="stylesheet" href="home.css">
+<script defer src="home.js"></script>
+</head>
+<body>
+<div id="wall" aria-hidden="true"></div>
+<main id="home">
+  <header>
+    <button id="profile" aria-label="Switch layout"></button>
+    <div class="tools">
+      <time id="time"></time>
+      <button id="search" aria-label="Find a shortcut"></button>
+      <button id="settings" aria-label="Control Centre"></button>
+    </div>
+  </header>
+  <div id="deck" aria-label="Shortcuts"></div>
+  <footer><span id="hint"></span></footer>
+</main>
+<div hidden id="overlay">
+  <section role="dialog" aria-modal="true" aria-labelledby="title">
+    <div class="panelHead"><button id="close" aria-label="Back"></button><h1 id="title"></h1></div>
+    <div id="contents"></div>
+  </section>
+</div>
+<div id="saver" hidden><div><time id="large"></time><span id="day"></span></div></div>
+<div hidden id="toast" role="status"></div>
+<noscript>Enable JavaScript to use Clean Home Plus.</noscript>
+</body>
+</html>
