@@ -292,8 +292,13 @@
   $("overlay").onclick=e=>{if(e.target===$("overlay"))hidePanel();};
   $("saver").onclick=wake;
   const controls=[$("profile"),$("search"),$("settings")];
+  let enterDown=false;
   function which(e){return ({13:"Enter",8:"Backspace",27:"Escape",37:"ArrowLeft",38:"ArrowUp",39:"ArrowRight",40:"ArrowDown",461:"Escape",10009:"Escape"})[e.keyCode]||e.key;}
   document.addEventListener("keydown",e=>{
+    if(which(e)==="Enter"){
+      if(enterDown || e.repeat){e.preventDefault();return;}
+      enterDown=true;
+    }
     if(wake()){e.preventDefault();held=true;return;}
     resetIdle();
     const k=which(e),a=document.activeElement,typing=a.tagName==="INPUT";
@@ -333,12 +338,13 @@
   });
   document.addEventListener("keyup",e=>{
     if(which(e)!=="Enter")return;
+    enterDown=false;
     if(holdTimer!==null&&!held&&$("overlay").hidden){e.preventDefault();cancelHold();openItem(p.items[selected]);}
     held=false;cancelHold();
   });
-  window.addEventListener("blur",()=>{cancelHold();held=false;});
+  window.addEventListener("blur",()=>{cancelHold();held=false;enterDown=false;});
   window.addEventListener("resize",draw);
-  document.addEventListener("visibilitychange",()=>{cancelHold();updateClock();resetIdle();});
+  document.addEventListener("visibilitychange",()=>{cancelHold();enterDown=false;updateClock();resetIdle();});
   document.addEventListener("pointerdown",resetIdle);
   // Pointers and touch screens often cannot generate a D-pad event.
   let touchY=null;
@@ -354,5 +360,9 @@
     if(!$("overlay").hidden || !$("saver").hidden || !e.deltaY)return;
     focusTile(selected+(e.deltaY>0?cols():-cols()));
   },{passive:true});
+  // Bookmark-only browsers need no service worker or installation permission.
+  if(location.protocol==="https:" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./offline.js",{scope:"./"}).catch(()=>{});
+  }
   draw();if(!storage)note("This browser may not remember changes.");
 })();
