@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 bash scripts/check.sh
 node tests/start.js
+node tests/web.mjs
 node tests/preview.js
 node tests/remote.js
 node tests/check-bundle.mjs

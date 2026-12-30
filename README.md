@@ -1,12 +1,23 @@
 # VIDAA Clean Home Plus
 
-Put your favourite apps, HDMI inputs and unfinished shows on one screen. Use your phone to search instead of clicking through an on-screen keyboard.
+**[Open on your TV](https://rawnav.github.io/vidaa-clean-home-plus/)** · [Pin it to Home](docs/TV-BROWSER.md) · [Native compatibility](docs/COMPATIBILITY.md)
 
-**[Download the offline demo](https://github.com/avinavrawal/vidaa-clean-home-plus/archive/refs/heads/main.zip)** · [Check compatibility](docs/COMPATIBILITY.md) · [Setup options](#set-up-with-ai) · [♥ Support the project](DONATE.md)
+Open **https://rawnav.github.io/vidaa-clean-home-plus/** in the TV browser. Select **Add to Home** if available, or bookmark the page. Use the remote to arrange web shortcuts, switch between Home, Family and Guest, and choose your wallpaper or a low-resource layout.
 
-![Real Clean Home Plus Home screen with the app dock and trending titles](docs/screenshots/home.jpg)
+| Edition | What it gives you | What you need |
+| --- | --- | --- |
+| [Browser](docs/TV-BROWSER.md) | Web shortcuts, local layouts, search, idle clock and Lite mode | A compatible TV browser. Streaming support varies. The TV still controls native apps, HDMI and the Home button. |
+| [Native](docs/INSTALL.md) | Installed apps, HDMI, Continue Watching and phone remote | The exact reference TV and firmware, a verified private build and independent recovery. Experimental. |
 
-*Real TV capture. Pairing QR and location are concealed. Available rows and apps depend on your setup.*
+## Native launcher
+
+In **Home Preferences → Display & performance** choose a six-tile or classic dock, switch to **Apps only** to skip movie feeds, hide the pairing QR or change clock, weather and title rotation settings. **Lite mode** pauses video wallpaper, motion, artwork colour sampling, weather and title rotation. Use Apps only and Lite together for the quietest Home screen.
+
+**[Download the project and offline demos](https://github.com/rawnav/vidaa-clean-home-plus/archive/refs/heads/main.zip)** · [Check native compatibility](docs/COMPATIBILITY.md) · [Setup options](#set-up-with-ai) · [♥ Support the project](DONATE.md)
+
+![Native launcher before the six-tile update. Real Clean Home Plus Home screen with the app dock and trending titles](docs/screenshots/home.jpg)
+
+*Real TV capture of the earlier native layout. Pairing QR and location are concealed. Available rows and apps depend on your setup.*
 
 ## Screenshot gallery
 
@@ -67,11 +78,11 @@ The launcher does not remove ads inside apps. Streaming services, accounts and m
 
 ## Already installed?
 
-[Pair your phone](docs/INSTALL.md#phone-remote) · [Report compatibility](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml) · [Return to stock Home](docs/RECOVERY.md)
+[Pair your phone](docs/INSTALL.md#phone-remote) · [Report compatibility](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml) · [Return to stock Home](docs/RECOVERY.md)
 
 ## Help keep it free
 
-I started working on this because switching inputs and finding an app on our family TV should be easy. If it helped in your home, [see how to support the project](DONATE.md). Contributions are optional and every feature is free. You can also star the repo or share a [compatibility report](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml).
+I started working on this because switching inputs and finding an app on our family TV should be easy. If it helped in your home, [see how to support the project](DONATE.md). Contributions are optional and every feature is free. You can also star the repo or share a [compatibility report](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml).
 
 ## For contributors
 

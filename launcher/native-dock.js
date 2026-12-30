@@ -276,12 +276,15 @@
     style.type = "text/css";
     style.textContent =
       ".veil-stage{transform-origin:center center}" +
+      "@keyframes veil-pan{from{transform:scale(1)}to{transform:scale(1.055) translate(-1%,-1%)}}" +
+      ".veil-pan{animation:veil-pan 20s ease-in-out infinite alternate}" +
+      ".veil-static *{transition:none!important;animation:none!important}" +
       ".veil-bd{transition:opacity 520ms ease}" +
       ".veil-pill{transition:transform 150ms ease-out,background-color 150ms ease-out,color 150ms ease-out}" +
       ".veil-tile{transition:transform 160ms ease-out}" +
-      ".veil-card{transition:transform 180ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease-out,border-color 120ms ease-out;will-change:transform;backface-visibility:hidden}" +
+      ".veil-card{transition:transform 180ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease-out,border-color 120ms ease-out}" +
       ".veil-card-on{box-shadow:0 18px 40px rgba(0,0,0,0.55)}" +
-      ".veil-track{transition:transform 220ms cubic-bezier(.2,.8,.2,1);will-change:transform}" +
+      ".veil-track{transition:transform 220ms cubic-bezier(.2,.8,.2,1)}" +
       ".veil-fade{transition:opacity 200ms ease}" +
       ".veil-accent{transition:color 900ms ease,background-color 900ms ease}";
     root.document.head.appendChild(style);
@@ -301,6 +304,13 @@
       try { p = sdk.storage.get("owner.nativeDesign") || {}; } catch (_) {}
       if (typeof p === "string") try { p = JSON.parse(p); } catch (_) { p = {}; }
       var cfg = root.OwnerVeilConfig || {};
+      d.lite = !!p.lite;
+      d.appsOnly = !!p.appsOnly;
+      d.sixAcross = p.sixAcross !== false;
+      d.showWeather = p.showWeather !== false;
+      d.use12h = !!p.use12h;
+      d.rotateArt = p.rotateArt !== false;
+      d.showQr = p.showQr !== false;
       d.motion = p.motion !== false;
       d.videoEnabled = p.video !== false;
       d.artColors = p.artColors !== undefined ? !!p.artColors : (cfg.artColors !== false);
@@ -368,6 +378,8 @@
       originalSave.call(this);
       try {
         sdk.storage.set("owner.nativeDesign", {
+          appsOnly: this.appsOnly, lite: this.lite, sixAcross: this.sixAcross, showWeather: this.showWeather,
+          use12h: this.use12h, rotateArt: this.rotateArt, showQr: this.showQr,
           motion: this.motion,
           video: this.videoEnabled,
           artColors: this.artColors,
@@ -427,7 +439,7 @@
     };
 
     c.methods.tab = function () {
-      return this.view === "inputs" ? 1 : ["tv", "prefs", "about", "backgrounds", "savers"].indexOf(this.view) >= 0 ? 2 : 0;
+      return this.view === "inputs" ? 1 : ["tv", "prefs", "display", "about", "backgrounds", "savers"].indexOf(this.view) >= 0 ? 2 : 0;
     };
 
     c.methods.watchRowList = function () {
@@ -438,7 +450,7 @@
     c.methods.list = function () {
       if (this.view === "inputs") return this.sources;
       if (this.view === "apps" || this.view === "edit") return this.apps;
-      if (this.view === "tv") return ["TV Settings", "All Apps", "Home Settings", "Refresh Watchlist", "Screen Saver", "Wallpaper"];
+      if (this.view === "tv") return ["TV Settings", "All Apps", "Home Settings", this.appsOnly ? "Refresh Apps" : "Refresh Watchlist", "Screen Saver", "Wallpaper"];
       if (this.view === "backgrounds" || this.view === "savers") {
         var current = root.OwnerMedia.selected(this.view === "savers" ? "saver" : "home").id;
         var choices = root.OwnerMedia.list().map(function (item) { return (item.id === current ? "✓ " : "") + item.label; });
@@ -448,14 +460,25 @@
         var th = themeById(this.themeId);
         return [
           "Theme: " + th.name,
-          "Artwork Colors: " + (this.artColors ? "On" : "Off"),
-          "Motion: " + (this.motion ? "On" : "Off"),
+          "Artwork Colors: " + (this.lite ? "Paused" : this.artColors ? "On" : "Off"),
+          "Motion: " + (this.lite ? "Paused" : this.motion ? "On" : "Off"),
           "Choose Favorites",
           "Arrange Favorites",
-          "Video Wallpaper: " + (this.videoEnabled ? "On" : "Off"),
+          "Video Wallpaper: " + (this.lite ? "Paused" : this.videoEnabled ? "On" : "Off"),
+          "Display & performance",
           "Back"
         ];
       }
+      if (this.view === "display") return [
+        "Lite mode: " + (this.lite ? "On" : "Off"),
+        "Dock: " + (this.sixAcross ? "Six tiles" : "Classic"),
+        "Clock: " + (this.use12h ? "12 hour" : "24 hour"),
+        "Weather: " + (this.lite ? "Paused" : this.showWeather ? "On" : "Off"),
+        "Rotate titles: " + (this.lite || this.appsOnly ? "Paused" : this.rotateArt ? "On" : "Off"),
+        "Phone QR on Home: " + (this.showQr ? "Show" : "Hide"),
+        "Home layout: " + (this.appsOnly ? "Apps only" : "Apps and titles"),
+        "Back"
+      ];
       if (this.view === "about") return ["Back"];
       if (this.zone === "watch") return this.watchRowList();
       return this.shelf();
@@ -488,6 +511,7 @@
       this.index = view === "home" ? this.appIndex : 0;
       this.moving = false;
       this.clamp();
+      if (view === "home" && !this.appsOnly && !this._ctxKey) this.updateContextRow(true);
     };
 
     c.methods.armSaver = function () {
@@ -501,7 +525,7 @@
     };
 
     c.methods.startVideo = function () {
-      if (!this._running || !this.videoEnabled || !sdk.router.isCurrentPathEqualTo("/Launcher") || (root.document && root.document.hidden)) return;
+      if (this.lite || !this._running || !this.videoEnabled || !sdk.router.isCurrentPathEqualTo("/Launcher") || (root.document && root.document.hidden)) return;
       var homeMedia = root.OwnerMedia && root.OwnerMedia.selected("home");
       if (!homeMedia || !homeMedia.video) {
         if (this._video) this._video.stop();
@@ -514,65 +538,69 @@
       this._video.start();
     };
 
-    c.methods.preloadImage = function (url, onReady) {
-      if (!url) { if (onReady) onReady(); return; }
-      this._imgReady = this._imgReady || {};
-      this._bdPreload = this._bdPreload || {};
-      if (this._imgReady[url]) { if (onReady) onReady(); return; }
-      if (typeof root.Image !== "function") {
-        this._imgReady[url] = true;
-        if (onReady) onReady();
-        return;
+    // Keep references to in-flight images only. Share requests across the
+    // backdrop, logo and thumbnail loaders. The browser owns decoded caching.
+    c.methods.releaseArtwork = function () {
+      var jobs = this._pendingImages || {};
+      Object.keys(jobs).forEach(function (url) {
+        var job = jobs[url];
+        clearTimeout(job.timer);
+        job.image.onload = job.image.onerror = null;
+      });
+      this._pendingImages = {};
+      this._readyImages = [];
+      this._heroToken = (this._heroToken || 0) + 1;
+      this._logoQueue = [];
+      this._loadingLogos = 0;
+      clearTimeout(this._logoTimer);
+    };
+
+    c.methods.preloadImage = function (url, cb) {
+      if (!url || this._running === false || (root.document && root.document.hidden)) return;
+      var vm = this, ready = this._readyImages || (this._readyImages = []);
+      var jobs = this._pendingImages || (this._pendingImages = {});
+      if (typeof root.Image !== "function" || ready.indexOf(url) !== -1) { if (cb) cb(true); return; }
+      if (jobs[url]) { if (cb) jobs[url].callbacks.push(cb); return; }
+      var img = new root.Image();
+      var job = jobs[url] = { image: img, callbacks: cb ? [cb] : [] };
+      function end(ok) {
+        if (jobs[url] !== job) return;
+        delete jobs[url];
+        clearTimeout(job.timer);
+        img.onload = img.onerror = null;
+        if (ok) {
+          ready.push(url);
+          while (ready.length > (vm.lite ? 24 : 72)) ready.shift();
+        }
+        job.callbacks.forEach(function (fn) { fn(ok, img); });
       }
-      var vm = this, done = false;
-      function finish() {
-        if (done) return;
-        done = true;
-        vm._imgReady[url] = true;
-        if (onReady) onReady();
-      }
-      var img = this._bdPreload[url];
-      if (!img) {
-        img = new root.Image();
-        this._bdPreload[url] = img;
-        img.onload = finish;
-        img.onerror = finish;
-        img.src = url;
-      } else if (img.complete) {
-        finish();
-        return;
-      } else {
-        var prevLoad = img.onload;
-        img.onload = function () { if (prevLoad) prevLoad(); finish(); };
-        var prevErr = img.onerror;
-        img.onerror = function () { if (prevErr) prevErr(); finish(); };
-      }
-      if (onReady) setTimeout(finish, 850);
+      job.timer = setTimeout(function () { end(false); }, 6000);
+      img.onload = function () { end(true); };
+      img.onerror = function () { end(false); };
+      img.src = url;
     };
 
     c.methods.preloadWatchList = function (items) {
       var vm = this;
-      (items || []).forEach(function (it, idx) {
-        if (!it) return;
-        setTimeout(function () {
-          if (it.thumb) vm.preloadImage(it.thumb);
-          if (it.backdrop) vm.preloadImage(it.backdrop);
-        }, idx < 2 ? 0 : idx * 140);
+      if (!this.lite) (items || []).slice(0, 3).forEach(function (it) {
+        if (it && it.thumb) vm.preloadImage(it.thumb);
       });
     };
 
     c.methods.setHeroItem = function (idx) {
+      if (this.appsOnly) return;
       if (!this.watchItems.length) return;
       var bounded = Math.max(0, Math.min(idx, this.watchItems.length - 1));
       var item = this.watchItems[bounded];
       if (!item) return;
       var vm = this, token = (this._heroToken = (this._heroToken || 0) + 1);
-      function commit() {
-        if (vm._heroToken !== token) return;
-        vm.heroIndex = bounded;
+      vm.heroIndex = bounded; // Show text immediately, even when art fails.
+      function commit(ok) {
+        if (vm._heroToken !== token || ok === false) return;
         var curUrl = vm.heroBdActive === "a" ? vm.heroBdA : vm.heroBdB;
         if (item.backdrop && item.backdrop !== curUrl) {
-          if (vm.heroBdActive === "a") { vm.heroBdB = item.backdrop; vm.heroBdActive = "b"; }
+          if (vm.lite) { vm.heroBdA = item.backdrop; vm.heroBdB = ""; vm.heroBdActive = "a"; }
+          else if (vm.heroBdActive === "a") { vm.heroBdB = item.backdrop; vm.heroBdActive = "b"; }
           else { vm.heroBdA = item.backdrop; vm.heroBdActive = "a"; }
         }
         vm.updateHeroAccent(item);
@@ -582,7 +610,7 @@
     };
 
     c.methods.updateHeroAccent = function (item) {
-      if (!this.artColors || !item) { this.heroAccent = null; return; }
+      if (this.lite || !this.artColors || !item) { this.heroAccent = null; return; }
       var vm = this;
       var src = item.thumb || item.backdrop;
       if (!src || !root.document || !root.document.createElement || typeof root.Image !== "function") {
@@ -616,7 +644,7 @@
               ar = Math.min(255, Math.round(ar * boost));
               ag = Math.min(255, Math.round(ag * boost));
               ab = Math.min(255, Math.round(ab * boost));
-              if (vm.watchItems[vm.heroIndex] && vm.watchItems[vm.heroIndex].key === item.key) {
+              if (!vm.lite && vm.artColors && vm.watchItems[vm.heroIndex] && vm.watchItems[vm.heroIndex].key === item.key) {
                 vm.heroAccent = "rgb(" + ar + "," + ag + "," + ab + ")";
               }
             }
@@ -627,6 +655,7 @@
     };
 
     c.methods.fetchWeather = function () {
+      if (this.lite || !this.showWeather || (root.document && root.document.hidden)) return;
       var vm = this;
       var url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(String(this.weatherLat)) +
         "&longitude=" + encodeURIComponent(String(this.weatherLon)) +
@@ -643,6 +672,7 @@
     };
 
     c.methods.enrichTmdb = function (item) {
+      if (this.appsOnly) return;
       var cfg = root.OwnerVeilConfig || {}, key = cfg.tmdbKey || "";
       if (!key || !item) return;
       var vm = this;
@@ -665,7 +695,7 @@
       var url = "https://api.themoviedb.org/3/" + type + "/" + item.tmdbId +
         "?api_key=" + encodeURIComponent(key) + "&append_to_response=images&include_image_language=en,null";
       httpJson("GET", url, null, null, function (code, j) {
-        if (code !== 200 || !j) return;
+        if (vm.appsOnly || code !== 200 || !j) return;
         if (j.backdrop_path && !item.backdrop) {
           item.backdrop = "https://image.tmdb.org/t/p/original" + j.backdrop_path;
           item.thumb = "https://image.tmdb.org/t/p/w500" + j.backdrop_path;
@@ -686,9 +716,10 @@
           }
           if (best) {
             var logoUrl = "https://image.tmdb.org/t/p/w500" + best;
-            vm.preloadImage(logoUrl, function () {
+            vm.preloadImage(logoUrl, function (ok) {
+              if (!ok) return;
               if (typeof vm.$set === "function") vm.$set(vm.heroLogos, item.key, logoUrl);
-              else vm.heroLogos[item.key] = logoUrl;
+              else { vm.heroLogos[item.key] = logoUrl; if (vm.$forceUpdate) vm.$forceUpdate(); }
             });
           }
         }
@@ -784,8 +815,10 @@
     };
 
     c.methods.fetchWatchData = function () {
+      if (this.appsOnly) { if (this.showQr && !this.remoteQr) this.loadRemoteQr(); return; }
       var vm = this;
       this.fetchStremioLibrary(function (items) {
+        if (vm.appsOnly || !vm._running) return;
         items.forEach(function (it) { vm.cacheStreamInfo(it); });
         vm._stremioWatchItems = items;
         vm._traktEnvWatchItems = [];
@@ -839,6 +872,7 @@
         if (!appPending) merge(trakt);
       });
       function merge(tr) {
+        if (vm.appsOnly || !vm._running) return;
         var all = (vm._stremioWatchItems || []).concat(tr || [], appCw), seen = {}, out = [];
         all.sort(function (a, b) { return (b._mtime || 0) - (a._mtime || 0); });
         all.forEach(function (it) {
@@ -858,14 +892,14 @@
         });
         vm._cwAll = out.slice(0, 30);
         vm._hasCw = false;
-        out.slice(0, 15).forEach(function (it) { if (!it.heroLine && (it.tmdbId || it.imdbId)) vm.enrichTmdb(it); });
+        out.slice(0, vm.lite ? 4 : 15).forEach(function (it) { if (!it.heroLine && (it.tmdbId || it.imdbId)) vm.enrichTmdb(it); });
         vm.updateContextRow(true);
         vm.loadTrending();
         vm.loadRecommendations();
         vm.loadNewReleases();
-        vm.loadRemoteQr();
+        if (vm.showQr) vm.loadRemoteQr();
         vm.loadWatchlist();
-        vm.checkCardArt(out.slice(0, 30));
+        vm.checkCardArt(out.slice(0, vm.lite ? 5 : 12));
       }
     };
 
@@ -909,7 +943,7 @@
     c.methods.checkCardArt = function (items) {
       var vm = this;
       if (typeof root.Image !== "function") return;
-      this._artChecked = this._artChecked || {};
+      this._artChecked = this._artChecked && Object.keys(this._artChecked).length < 100 ? this._artChecked : {};
       items.forEach(function (it) {
         if (!it || it.posterArt || !it.thumb || !it.fallbackPoster || vm._artChecked[it.thumb]) return;
         vm._artChecked[it.thumb] = 1;
@@ -920,7 +954,7 @@
       });
     };
     c.methods.updateContextRow = function (force) {
-      if (this.view !== "home") return;
+      if (this.appsOnly || this.view !== "home" || this._running === false) return;
       var app = this.zone === "shelf" ? this.shelf()[this.index] : this._ctxApp;
       if (this.zone !== "shelf" && !force) return;
       this._ctxApp = app || null;
@@ -968,7 +1002,7 @@
             var isTv = x.media_type === "tv";
             var year = String(x.release_date || x.first_air_date || "").slice(0, 4);
             var lang = LANGS[x.original_language] || String(x.original_language || "").toUpperCase();
-            var meta = [year, lang, x.vote_average ? "★ " + Number(x.vote_average).toFixed(1) : "", isTv ? "Series" : "Film"].filter(Boolean).join("   ·   ");
+            var meta = [year, lang, Number(x.vote_average) > 0 ? "TMDB " + Number(x.vote_average).toFixed(1) : "", isTv ? "Series" : "Film"].filter(Boolean).join("   ·   ");
             var it = mkRec(e.imdb_id, isTv, x.title || x.name, isTv ? "TRENDING SERIES" : "TRENDING FILM", meta, clip(x.overview, 160), "https://image.tmdb.org/t/p/w1280" + x.backdrop_path);
             it.thumb = "https://image.tmdb.org/t/p/w780" + x.backdrop_path;
             it.tmdbId = x.id;
@@ -1052,6 +1086,7 @@
     };
 
     c.methods.setRow = function (id, title, items) {
+      if (this.appsOnly || this._running === false) return;
       this._rowData = this._rowData || {};
       this._rowData[id] = { title: title, items: (items || []).filter(Boolean) };
       this.rebuildRows();
@@ -1084,9 +1119,7 @@
       for (var j = 0; j < this.watchItems.length; j++) if (this.watchItems[j].key === heroKey) { hi = j; break; }
       if (this.watchItems.length) this.setHeroItem(hi);
       this.preloadWatchList(this.watchItems.slice(0, 4));
-      rows.forEach(function (r) {
-        r.items.slice(0, 8).forEach(function (it, k) { setTimeout(function () { vm.loadLogo(it); }, k * 90); });
-      });
+      this.scheduleLogos();
     };
 
     var NR_CACHE = "owner.newrel.v2", NR_TTL = 6 * 3600 * 1000;
@@ -1122,7 +1155,7 @@
               var isTv = spec[0] === "tv";
               var year = String(x.release_date || x.first_air_date || "").slice(0, 4);
               var lang = LANGS[x.original_language] || String(x.original_language || "").toUpperCase();
-              var meta = [year, lang, x.vote_average ? "★ " + Number(x.vote_average).toFixed(1) : "", isTv ? "Series" : "Film"].filter(Boolean).join("   ·   ");
+              var meta = [year, lang, Number(x.vote_average) > 0 ? "TMDB " + Number(x.vote_average).toFixed(1) : "", isTv ? "Series" : "Film"].filter(Boolean).join("   ·   ");
               var it = mkRec(e.imdb_id, isTv, x.title || x.name, spec[1] ? (isTv ? "NEW SERIES · INDIA" : "NEW FILM · INDIA") : (isTv ? "NEW SERIES" : "NEW FILM"),
                 meta, clip(x.overview, 160), "https://image.tmdb.org/t/p/w1280" + x.backdrop_path);
               it.thumb = "https://image.tmdb.org/t/p/w780" + x.backdrop_path;
@@ -1188,15 +1221,52 @@
       });
     }
 
-    c.methods.loadLogo = function (item) {
-      if (!item || !item.logo || this.heroLogos[item.key] || typeof root.Image !== "function") return;
-      var vm = this, img = new root.Image();
-      img.onload = function () {
-        if (!img.naturalWidth || img.naturalWidth < 40) return;
-        if (typeof vm.$set === "function") vm.$set(vm.heroLogos, item.key, item.logo);
-        else vm.heroLogos[item.key] = item.logo;
-      };
-      img.src = item.logo;
+    c.methods.scheduleLogos = function () {
+      if (this.appsOnly) return;
+      var vm = this;
+      clearTimeout(this._logoTimer);
+      this._logoTimer = setTimeout(function () {
+        if (!vm._running || (root.document && root.document.hidden)) return;
+        var at = vm.zone === "watch" ? vm.rowIdx : 0, queue = [], seen = {};
+        var keep = {}, cache = vm.heroLogos;
+        vm.watchItems.forEach(function (it) { if (cache[it.key]) keep[it.key] = cache[it.key]; });
+        if (Object.keys(keep).length < Object.keys(cache).length) vm.heroLogos = keep;
+        function add(it) {
+          if (!it || !it.logo || cache[it.key] || seen[it.key]) return;
+          seen[it.key] = true;
+          queue.push(it);
+        }
+        add(vm.watchItems[vm.heroIndex]);
+        vm.rows.slice(at, at + (vm.lite && !at ? 1 : 2)).forEach(function (row, j) {
+          var pos = j === 0 && vm.zone === "watch" ? vm.index : (vm._rowPos || {})[at + j] || 0;
+          var first = Math.max(0, Math.min(pos - 1, row.items.length - 5));
+          row.items.slice(first, first + (vm.lite ? 6 : 10)).forEach(add);
+        });
+        vm._logoQueue = queue;
+        vm.pumpLogos();
+      }, 65);
+    };
+
+    c.methods.pumpLogos = function () {
+      var vm = this;
+      if (!this._running || (root.document && root.document.hidden)) return;
+      this._loadingLogos = this._loadingLogos || 0;
+      function load(it) {
+        vm._loadingLogos++;
+        vm.preloadImage(it.logo, function (ok, img) {
+          vm._loadingLogos--;
+          if (img && img.naturalWidth < 40) {
+            var idx = vm._readyImages.indexOf(it.logo);
+            if (idx >= 0) vm._readyImages.splice(idx, 1);
+          }
+          if (ok && (!img || img.naturalWidth >= 40) && !vm.heroLogos[it.key]) {
+            if (typeof vm.$set === "function") vm.$set(vm.heroLogos, it.key, it.logo);
+            else { vm.heroLogos[it.key] = it.logo; if (vm.$forceUpdate) vm.$forceUpdate(); }
+          }
+          vm.pumpLogos();
+        });
+      }
+      while (this._logoQueue.length && this._loadingLogos < (this.lite ? 2 : 3)) load(this._logoQueue.shift());
     };
 
     c.methods.applyRecommendations = function (items) {
@@ -1236,7 +1306,7 @@
               httpJson("GET", TMDB + t + "/" + x.id + "/external_ids?" + q, null, null, function (c3, e) {
                 if (c3 !== 200 || !e || !/^tt\d+$/.test(e.imdb_id || "")) { d2(null); return; }
                 var year = String(x.release_date || x.first_air_date || "").slice(0, 4);
-                var rating = x.vote_average ? "★ " + Number(x.vote_average).toFixed(1) : "";
+                var rating = Number(x.vote_average) > 0 ? "TMDB " + Number(x.vote_average).toFixed(1) : "";
                 var meta = [year, rating, t === "tv" ? "Series" : "Film"].filter(Boolean).join("   ·   ");
                 d2(mkRec(e.imdb_id, t === "tv", x.title || x.name, "BECAUSE YOU WATCHED " + String(seed.title || "").toUpperCase(),
                   meta, clip(x.overview, 160), "https://image.tmdb.org/t/p/w1280" + x.backdrop_path));
@@ -1309,6 +1379,7 @@
           });
         });
         if (items.length) {
+          if (vm.appsOnly || !vm._running) return;
           vm.watchItems = items;
           vm.preloadWatchList(items);
           vm.setHeroItem(0);
@@ -1497,6 +1568,28 @@
       } catch (_) {}
     };
 
+    // Clock updates at minute boundaries. Hidden Home has no visual timers.
+    c.methods.scheduleHome = function () {
+      var vm = this;
+      clearTimeout(this._clock);
+      clearInterval(this._weatherTimer);
+      clearInterval(this._heroCycle);
+      if (!this._running || (root.document && root.document.hidden)) return;
+      function minute() {
+        vm.now = new Date();
+        vm._clock = setTimeout(minute, 60010 - Date.now() % 60000);
+      }
+      minute();
+      if (this.lite) return;
+      if (this.showWeather) this._weatherTimer = setInterval(function () { vm.fetchWeather(); }, 900000);
+      if (this.rotateArt && !this.appsOnly) this._heroCycle = setInterval(function () {
+        if (vm.view === "home" && vm.zone !== "watch" && !vm.traktModal && !vm.picker && vm.watchItems.length > 1) {
+          vm.setHeroItem((vm.heroIndex + 1) % vm.watchItems.length);
+          vm.scheduleLogos();
+        }
+      }, 12000);
+    };
+
     c.methods.start = function () {
       if (this._running) return;
       originalStart.call(this);
@@ -1504,19 +1597,23 @@
       var vm = this;
       this.stremioServerCtrl("stop");
       clearInterval(this._clock);
-      this._clock = setInterval(function () { vm.now = new Date(); }, 15000);
+      this.scheduleHome();
       this._onReturn = function () {
         if (root.document && root.document.hidden) return;
         vm.startVideo();
-        vm.fetchWatchData();
+        vm.scheduleLogos();
         clearTimeout(vm._retFetchTimer);
-        vm._retFetchTimer = setTimeout(function () { vm.fetchWatchData(); }, 1200);
+        vm._retFetchTimer = setTimeout(function () { vm.fetchWatchData(); }, 650);
         vm.stremioServerCtrl("stop");
       };
       this._videoVisibility = function () {
+        vm.scheduleHome();
         if (root.document && root.document.hidden) {
+          clearTimeout(vm._retFetchTimer);
+          vm.releaseArtwork();
           if (vm._video) vm._video.stop();
         } else {
+          if (vm.watchItems.length) vm.setHeroItem(vm.heroIndex);
           vm._onReturn();
         }
       };
@@ -1531,48 +1628,19 @@
         vm.startVideo();
         vm.armSaver();
         vm.fetchWeather();
+        vm.scheduleLogos();
         vm.fetchWatchData();
       });
-      this._weatherTimer = setInterval(function () { vm.fetchWeather(); }, 900000);
-      this._heroCycle = setInterval(function () {
-        if (vm.view === "home" && vm.zone !== "watch" && !vm.traktModal && vm.watchItems.length > 1) {
-          vm.setHeroItem((vm.heroIndex + 1) % vm.watchItems.length);
-        }
-      }, 12000);
-      // JS-driven smooth Ken Burns drift on shared backdrop stage (pauses briefly while scrolling tiles)
-      this._driftT = 0;
-      clearInterval(this._driftTimer);
-      this._driftTimer = setInterval(function () {
-        if (!vm.motion || vm.traktModal || vm.view !== "home" || vm.picker) return;
-        if (root.document && root.document.hidden) return;
-        if (Date.now() < (vm._navPauseUntil || 0) + 4000) return;
-        if (!root.document || !root.document.getElementById) return;
-        vm._driftT += 0.018;
-        var ease = 0.5 - 0.5 * Math.cos(vm._driftT);
-        var sc = (1 + 0.08 * ease).toFixed(4);
-        var tx = (-1.6 * ease).toFixed(3);
-        var ty = (-1.0 * ease).toFixed(3);
-        var tf = "scale(" + sc + ") translate(" + tx + "%," + ty + "%)";
-        var el = root.document.getElementById("veil-bd-stage");
-        if (el && el.style) el.style.transform = tf;
-      }, 80);
-      this._imageCache = this._imageCache || [];
-      if (!this._imageCache.length && typeof root.Image === "function") {
-        Object.keys((root.CleanHomeConfig || {}).icons || {}).map(function (key) {
-          return root.CleanHomeConfig.icons[key];
-        }).concat(["metal-icon-atlas.png", "metal-tab-atlas.png"]).forEach(function (path) {
-          var image = new root.Image();
-          image.src = asset + path;
-          vm._imageCache.push(image);
-        });
-      }
     };
 
     c.methods.stop = function () {
       if (this._video) this._video.stop();
       clearInterval(this._weatherTimer);
       clearInterval(this._heroCycle);
-      clearInterval(this._driftTimer);
+      clearTimeout(this._clock);
+      clearTimeout(this._ctxTimer);
+      clearTimeout(this._heroSyncTimer);
+      this.releaseArtwork();
       clearTimeout(this._traktPoll);
       clearTimeout(this._wsTimer);
       clearTimeout(this._retFetchTimer);
@@ -1614,7 +1682,11 @@
         if (this.index === 0) { if (this._video) this._video.stop(); this.run(function () { return vm._platform.openSettings(); }); }
         else if (this.index === 1) this.show("apps");
         else if (this.index === 2) this.show("prefs");
-        else if (this.index === 3) { this.fetchWatchData(); this.status = "Refreshing Continue Watching…"; this.show("home"); }
+        else if (this.index === 3) {
+          if (this.appsOnly) this._platform.refresh();
+          else { this.fetchWatchData(); this.status = "Refreshing Continue Watching…"; }
+          this.show("home");
+        }
         else this.show(this.index === 4 ? "savers" : "backgrounds");
       } else if (this.view === "backgrounds" || this.view === "savers") {
         if (this.view === "savers" && this.index === 0) {
@@ -1633,6 +1705,7 @@
           if (kind === "home") { if (vm._video) vm._video.stop(); vm._video = null; vm.startVideo(); }
         });
       } else if (this.view === "prefs") {
+        if (this.lite && [1, 2, 5].indexOf(this.index) >= 0) return;
         if (this.index === 0) {
           var tIdx = 0;
           for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === this.themeId) { tIdx = i; break; }
@@ -1651,7 +1724,33 @@
           this.videoEnabled = !this.videoEnabled;
           this.save();
           if (this.videoEnabled) this.startVideo(); else if (this._video) this._video.stop();
-        } else this.show("tv");
+        } else if (this.index === 6) this.show("display");
+        else this.show("tv");
+      } else if (this.view === "display") {
+        if (this.index === 7) { this.show("prefs"); this.index = 6; return; }
+        if ((this.lite && this.index === 3) || ((this.lite || this.appsOnly) && this.index === 4)) return;
+        var flag = ["lite", "sixAcross", "use12h", "showWeather", "rotateArt", "showQr", "appsOnly"][this.index];
+        this[flag] = !this[flag];
+        this.save();
+        if (flag === "appsOnly") {
+          this.releaseArtwork();
+          this.heroLogos = {}; this.heroBdA = ""; this.heroBdB = ""; this.heroAccent = null;
+          this._ctxKey = null; this._rowData = {}; this._rowPos = {};
+          this._cwAll = []; this._stremioWatchItems = []; this._trending = null; this._recs = null;
+          this.rows = []; this.watchItems = []; this.heroIndex = 0; this.rowIdx = 0;
+          if (!this.appsOnly) this.fetchWatchData();
+        }
+        if (flag === "lite") {
+          if (this.lite) {
+            if (this._readyImages) this._readyImages = this._readyImages.slice(-24);
+            if (this._video) this._video.stop();
+            this.heroAccent = null;
+            if (this.heroBdActive === "a") this.heroBdB = ""; else this.heroBdA = "";
+          } else this.startVideo();
+        }
+        if (flag === "showQr" && this.showQr) this.loadRemoteQr();
+        if ((flag === "showWeather" || flag === "lite") && this.showWeather && !this.lite) this.fetchWeather();
+        this.scheduleHome();
       } else if (this.view === "inputs") {
         if (this._video) this._video.stop();
         this.run(function () { return vm._platform.changeSource(item.sourceId); });
@@ -1779,9 +1878,9 @@
         return true;
       }
       if ([k.LEFT, k.RIGHT, k.UP, k.DOWN, k.ENTER, k.BACK, k.RETURN].indexOf(code) < 0) return false;
-      this._navPauseUntil = Date.now() + 380;
       if (code === k.BACK || code === k.RETURN) {
         if (this.moving) { this.moving = false; return true; }
+        if (this.view === "display") { this.show("prefs"); this.index = 6; return true; }
         if (this.view === "backgrounds" || this.view === "savers") {
           var menuIndex = this.view === "savers" ? 4 : 5;
           this.show("tv");
@@ -1789,7 +1888,7 @@
           return true;
         }
         if (this.view !== "home") { this.show("home"); return true; }
-        if (this.zone === "watch") { this.zone = "shelf"; this.index = this.appIndex || 0; this.clamp(); return true; }
+        if (this.zone === "watch") { this.zone = "shelf"; this.index = this.appIndex || 0; this.clamp(); this.scheduleLogos(); return true; }
         this.zone = "top";
         this.index = 0;
         return true;
@@ -1816,6 +1915,14 @@
           }
         } else if (code === k.LEFT) this.index--;
         else if (code === k.RIGHT) this.index++;
+      } else if (this.view === "home" && this.appsOnly) {
+        var span = this.sixAcross ? 6 : 5, total = this.shelf().length;
+        if (code === k.UP && this.index < span) {
+          this.appIndex = this.index; this.zone = "top"; this.index = 0;
+        } else if (code === k.UP) this.index -= span;
+        else if (code === k.DOWN && (Math.floor(this.index / span) + 1) * span < total) this.index += span;
+        else if (code === k.LEFT && this.index % span > 0) this.index--;
+        else if (code === k.RIGHT && this.index % span < span - 1) this.index++;
       } else if (this.view === "home" && this.zone === "watch") {
         this._rowPos = this._rowPos || {};
         if (code === k.UP || code === k.DOWN) {
@@ -1823,6 +1930,7 @@
           var nr = this.rowIdx + (code === k.UP ? -1 : 1);
           if (nr < 0) {
             this.zone = "shelf";
+            this.scheduleLogos();
             this.index = this.appIndex || 0;
           } else if (nr < this.rows.length) {
             this.rowIdx = nr;
@@ -1849,14 +1957,14 @@
         else if (code === k.LEFT) { if (this.index % columns > 0) this.index--; }
         else if (code === k.RIGHT) { if (this.index % columns < columns - 1 && this.index + 1 < count) this.index++; }
       } else if (code === k.UP) {
-        if (["tv", "prefs", "backgrounds", "savers"].indexOf(this.view) >= 0 && this.index > 0) this.index--;
+        if (["tv", "prefs", "display", "backgrounds", "savers"].indexOf(this.view) >= 0 && this.index > 0) this.index--;
         else {
           this.appIndex = this.view === "home" ? this.index : this.appIndex;
           this.zone = "top";
           this.index = this.tab();
         }
       } else if (code === k.DOWN) {
-        if (["tv", "prefs", "backgrounds", "savers"].indexOf(this.view) >= 0) this.index++;
+        if (["tv", "prefs", "display", "backgrounds", "savers"].indexOf(this.view) >= 0) this.index++;
         else if (this.view === "apps" || this.view === "edit") this.index += 5;
         else if (this.view === "home" && this.rows.length) {
           this.appIndex = this.index;
@@ -1877,7 +1985,8 @@
     c.methods.syncHeroToWatch = function () {
       var vm = this;
       clearTimeout(this._heroSyncTimer);
-      this._heroSyncTimer = setTimeout(function () { vm._syncHeroNow(); }, 220);
+      this.scheduleLogos();
+      this._heroSyncTimer = setTimeout(function () { if (vm.zone === "watch") vm._syncHeroNow(); }, 140);
     };
     c.methods._syncHeroNow = function () {
       var item = this.watchRowList()[this.index];
@@ -1900,7 +2009,7 @@
     c.render = function (h) {
       var vm = this, s = (root.innerWidth || 1920) / 1920;
       var theme = themeById(this.themeId);
-      var accent = (this.artColors && this.heroAccent) ? this.heroAccent : theme.accent;
+      var accent = (!this.lite && this.artColors && this.heroAccent) ? this.heroAccent : theme.accent;
       var ink = "#F4F5F7", darkInk = "#111318", muted = "rgba(244,245,247,0.68)";
       var glass = "rgba(255,255,255,0.09)", line = "rgba(255,255,255,0.16)";
       var tab = this.tab();
@@ -1926,9 +2035,9 @@
       var nodes = [];
       var homeMedia = root.OwnerMedia ? root.OwnerMedia.selected("home") : null;
       var poster = homeMedia ? homeMedia.poster : null;
-      var playingWallpaper = !!(homeMedia && homeMedia.video && this.videoPlaying);
-      var hero = this.watchItems[this.heroIndex] || null;
-      var driftClass = (this.motion && !this.traktModal) ? "veil-bd veil-bd-drift" : "veil-bd";
+      var playingWallpaper = !this.lite && !!(homeMedia && homeMedia.video && this.videoPlaying);
+      var hero = this.appsOnly ? null : (this.view === "home" && this.zone === "watch" && this.watchRowList()[this.index]) || this.watchItems[this.heroIndex] || null;
+      var pan = !!(this.heroBdA || this.heroBdB) && !this.lite && this.motion && !this.traktModal && !this.picker && this.view === "home" && this.zone !== "watch" && !playingWallpaper;
 
       // 1. Backdrop layer (TMDB/Trakt hero art or custom wallpaper or Veil dark gradient)
       nodes.push(h("div", {
@@ -1967,7 +2076,7 @@
       }
       nodes.push(h("div", {
         key: "bd-stage",
-        attrs: { id: "veil-bd-stage", "class": "veil-stage" },
+        attrs: { id: "veil-bd-stage", "class": pan ? "veil-stage veil-pan" : "veil-stage" },
         style: box(0, 0, 1920, 1080, { pointerEvents: "none" })
       }, stageChildren));
 
@@ -2019,6 +2128,8 @@
       // Center: live clock + Open-Meteo weather (Delhi)
       var clockStr = pad2(this.now.getHours()) + ":" + pad2(this.now.getMinutes());
       var weatherStr = this.weather ? ("  " + weatherGlyph(this.weather) + " " + this.weather.tempC + "°C · " + this.weatherCity) : ("  " + this.weatherCity);
+      if (this.use12h) clockStr = (this.now.getHours() % 12 || 12) + ":" + pad2(this.now.getMinutes()) + (this.now.getHours() < 12 ? " AM" : " PM");
+      if (this.lite || !this.showWeather) weatherStr = "";
       nodes.push(text("clock-weather", 560, 28, 800, 58, 32, clockStr + weatherStr, {
         textAlign: "center", fontWeight: "600", letterSpacing: px(0.4), fontVariantNumeric: "tabular-nums"
       }));
@@ -2042,69 +2153,77 @@
 
       // 4. Main Home View vs Utility Views
       var appView = ["home", "apps", "edit", "reorder"].indexOf(this.view) >= 0;
-      // Home stack (apps, then card rows) slides up as focus moves down the rows.
+      // Keep title details fixed and only mount the rows in view.
       var ROW_TOP = 790, ROW_STEP = 300;
       var stackPos = this.view === "home" && this.zone === "watch" ? (this.rowIdx || 0) + 1 : 0;
-      var stackShift = stackPos > 1 ? (stackPos - 1) * ROW_STEP : 0;
+      var browsing = stackPos > 1;
+      var gridHome = this.appsOnly && this.view === "home";
       var stackStart = -1, heroStart = nodes.length;
       if (this.view === "home") {
-        // Hero Info Block (left-aligned above Continue Watching)
-        var heroEyebrow = hero ? hero.eyebrow : "HOME";
-        var heroTitle = hero ? hero.title : "Welcome Home";
-        var heroSub = hero ? hero.heroLine : "Your apps, inputs, and shows in one place.";
-        var logoUrl = hero && this.heroLogos[hero.key];
-
-        nodes.push(text("hero-eye", 64, 132, 1100, 30, 20, heroEyebrow, {
-          color: accent, fontWeight: "700", letterSpacing: px(2.6)
-        }));
-        if (logoUrl) {
-          nodes.push(h("div", {
-            key: "hero-logo",
-            style: box(64, 170, 640, 150, {
-              backgroundImage: "url(\"" + logoUrl + "\")",
-              backgroundSize: "contain",
-              backgroundPosition: "left bottom",
-              backgroundRepeat: "no-repeat"
-            })
+        if (gridHome) {
+          var chosen = this.shelf()[this.zone === "shelf" ? this.index : this.appIndex];
+          nodes.push(text("grid-title", 64, 190, 1350, 96, 72, chosen ? appDisplayName(chosen) : "Home", {
+            fontWeight: "700", letterSpacing: px(-1.5)
           }));
         } else {
-          nodes.push(text("hero-title", 64, 196, 1100, 110, 84, heroTitle, {
-            fontWeight: "800", letterSpacing: px(-2.0), lineHeight: px(96)
-          }));
-        }
-        if (hero && hero.meta) {
-          nodes.push(text("hero-meta", 64, 332, 1100, 34, 24, hero.meta, {
-            color: "rgba(244,245,247,0.92)", fontWeight: "600", letterSpacing: px(0.3)
-          }));
-        }
-        nodes.push(h("div", {
-          key: "hero-sub",
-          style: box(64, hero && hero.meta ? 374 : 336, 860, 72, {
-            fontSize: px(23), lineHeight: px(34), color: "rgba(244,245,247,0.78)",
-            overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical"
-          })
-        }, [heroSub]));
-        if (hero && hero.progress > 0) {
-          var doneBy = formatDoneBy(hero.minutesLeft, this.now.getTime());
-          nodes.push(h("div", {
-            key: "hero-prog-track",
-            style: box(64, 412, 220, 7, { borderRadius: px(4), backgroundColor: "rgba(255,255,255,0.24)", overflow: "hidden" })
-          }, [
-            h("div", {
-              style: { width: Math.round(hero.progress * 100) + "%", height: "100%", backgroundColor: accent, borderRadius: px(4) }
-            })
-          ]));
-          nodes.push(text("hero-rem", 300, 400, 540, 32, 22, hero.remainingLine + (doneBy ? " · done by " + doneBy : ""), {
-            color: "rgba(244,245,247,0.82)"
-          }));
-        } else if (hero && hero.minutesLeft) {
-          var est = formatDoneBy(hero.minutesLeft, this.now.getTime());
-          nodes.push(text("hero-est", 64, 400, 600, 32, 22, formatDuration(hero.minutesLeft) + (est ? " · done by " + est : ""), {
-            color: "rgba(244,245,247,0.78)"
-          }));
-        }
+          // Hero Info Block (left-aligned above Continue Watching)
+          var heroEyebrow = hero ? hero.eyebrow : "HOME";
+          var heroTitle = hero ? hero.title : "Welcome Home";
+          var heroSub = hero ? hero.heroLine : "Your apps, inputs, and shows in one place.";
+          var logoUrl = hero && this.heroLogos[hero.key];
 
-        if (this.remoteQr) {
+          nodes.push(text("hero-eye", 64, 132, 1100, 30, 20, heroEyebrow, {
+            color: accent, fontWeight: "700", letterSpacing: px(2.6)
+          }));
+          if (logoUrl) {
+            nodes.push(h("div", {
+              key: "hero-logo",
+              style: box(64, 170, 640, 150, {
+                backgroundImage: "url(\"" + logoUrl + "\")",
+                backgroundSize: "contain",
+                backgroundPosition: "left bottom",
+                backgroundRepeat: "no-repeat"
+              })
+            }));
+          } else {
+            nodes.push(text("hero-title", 64, 196, 1100, 110, 84, heroTitle, {
+              fontWeight: "800", letterSpacing: px(-2.0), lineHeight: px(96)
+            }));
+          }
+          if (hero && hero.meta) {
+            nodes.push(text("hero-meta", 64, 332, 1100, 34, 24, hero.meta, {
+              color: "rgba(244,245,247,0.92)", fontWeight: "600", letterSpacing: px(0.3)
+            }));
+          }
+          var limited = hero && hero.meta && (hero.progress > 0 || hero.minutesLeft);
+          nodes.push(h("div", {
+            key: "hero-sub",
+            style: box(64, hero && hero.meta ? 370 : 330, 860, limited ? 32 : 68, {
+              fontSize: px(23), lineHeight: px(34), color: "rgba(244,245,247,0.78)",
+              overflow: "hidden", display: "-webkit-box", WebkitLineClamp: limited ? "1" : "2", WebkitBoxOrient: "vertical"
+            })
+          }, [heroSub]));
+          if (hero && hero.progress > 0) {
+            var doneBy = formatDoneBy(hero.minutesLeft, this.now.getTime());
+            nodes.push(h("div", {
+              key: "hero-prog-track",
+              style: box(64, 412, 220, 7, { borderRadius: px(4), backgroundColor: "rgba(255,255,255,0.24)", overflow: "hidden" })
+            }, [
+              h("div", {
+                style: { width: Math.round(hero.progress * 100) + "%", height: "100%", backgroundColor: accent, borderRadius: px(4) }
+              })
+            ]));
+            nodes.push(text("hero-rem", 300, 400, 540, 32, 22, hero.remainingLine + (doneBy ? " · done by " + doneBy : ""), {
+              color: "rgba(244,245,247,0.82)"
+            }));
+          } else if (hero && hero.minutesLeft) {
+            var est = formatDoneBy(hero.minutesLeft, this.now.getTime());
+            nodes.push(text("hero-est", 64, 400, 600, 32, 22, formatDuration(hero.minutesLeft) + (est ? " · done by " + est : ""), {
+              color: "rgba(244,245,247,0.78)"
+            }));
+          }
+        }
+        if (this.showQr && this.remoteQr) {
           nodes.push(h("div", {
             key: "remote-qr",
             style: box(1616, 112, 256, 104, {
@@ -2125,14 +2244,16 @@
         var heroNodes = nodes.splice(heroStart);
         nodes.push(h("div", {
           key: "hero-wrap", attrs: { "class": "veil-fade" },
-          style: box(0, 0, 1920, 1080, { opacity: stackShift > 0 ? "0" : "1" })
+          style: box(0, 0, 1920, 1080, { opacity: "1" })
         }, heroNodes));
         stackStart = nodes.length;
 
         // Card rows: Continue watching / picks, New movies, New series.
-        var cW = 368, cH = 207, wStep = cW + 24, visible = 4;
-        (this.rows || []).forEach(function (row, r) {
-          var top = ROW_TOP + r * ROW_STEP;
+        var cW = 368, cH = 207;
+        (gridHome ? [] : this.rows || []).forEach(function (row, r) {
+          var visibleRow = browsing ? r - vm.rowIdx : r;
+          if (visibleRow < 0 || visibleRow > (browsing ? 1 : 0)) return;
+          var top = browsing ? 490 + visibleRow * ROW_STEP : ROW_TOP;
           var onRow = vm.zone === "watch" && vm.rowIdx === r;
           var list = row.items;
           var wActive = onRow ? vm.index : (((vm._rowPos || {})[r]) || 0);
@@ -2143,14 +2264,12 @@
           list.forEach(function (it) { var w = it.posterArt ? 138 : cW; xs.push(xAt); ws.push(w); xAt += w + 24; });
           var maxOff = Math.max(0, xAt - 24 - 1792);
           var wOffset = Math.max(0, Math.min(maxOff, wActive > 0 ? xs[wActive] - (ws[wActive - 1] + 24) : 0));
-          vm._artSeen = vm._artSeen || {};
-          var nearView = Math.abs(r - (stackPos > 0 ? stackPos - 1 : 0)) <= 2;
+          var margin = vm.lite ? 24 : 392;
           var cards = list.map(function (it, i) {
-            if (!nearView || i < wActive - 3 || i > wActive + 9) return null;
+            if (xs[i] + ws[i] < wOffset - margin || xs[i] > wOffset + 1792 + margin) return null;
             var focused = onRow && vm.index === i;
             var cW = ws[i];
-            var showArt = it.thumb && (vm._artSeen[it.key] || Math.abs(i - wActive) <= visible + 4);
-            if (showArt) vm._artSeen[it.key] = 1;
+            var showArt = it.thumb;
             var logo = vm.heroLogos[it.key];
             var inner = [h("div", {
               key: "shade",
@@ -2204,25 +2323,37 @@
       }
 
       // 5. Apps Dock (Home bottom row + Apps/Edit/Reorder views)
-      if (appView) {
+      if (appView && !browsing) {
         var appItems = this.view === "home" ? this.shelf() : this.list();
         var appSelected = this.zone === "shelf" ? this.index : (this.appIndex || 0);
         var selectedApp = appItems[appSelected];
-        var dockTop = this.view === "home" ? 470 : 168;
+        var dockTop = gridHome ? 310 : this.view === "home" ? 470 : 168;
         var dockLabel = this.view === "apps" ? "All Apps"
           : this.view === "edit" ? "Choose Favorites · OK toggles"
           : this.view === "reorder" ? "Arrange Favorites · OK grabs, Arrows move"
           : "Apps";
         var appHint = selectedApp ? (" · " + appDisplayName(selectedApp) + (this.moving ? " (Moving)" : "")) : "";
-        nodes.push(text("apps-hdr", 64, dockTop, 1600, 38, 27, dockLabel + appHint, { fontWeight: "700" }));
+        if (!gridHome) nodes.push(text("apps-hdr", 64, dockTop, 1600, 38, 27, dockLabel + appHint, { fontWeight: "700" }));
 
         if (this.view === "home" || this.view === "reorder") {
-          var step = 336, offset = Math.max(0, Math.min(Math.max(0, (appItems.length - 5) * step), Math.max(0, (appSelected - 2) * step)));
+          var six = this.sixAcross, step = six ? 302 : 336;
+          var offset = Math.max(0, Math.min(Math.max(0, (appItems.length - (six ? 6 : 5)) * step), (appSelected - 2) * step));
+          var perLine = six ? 6 : 5, rowHeight = six ? 224 : 232;
+          var firstLine = gridHome ? Math.max(0, Math.floor(appSelected / perLine) - 2) : 0;
+          if (gridHome) offset = 0;
+          if (six && !firstLine && appItems.length) nodes.push(h("div", {
+            key: "glass-dock", style: box(42, dockTop + 46, 1836, 201, {
+              backgroundColor: "rgba(220,235,255,0.13)", borderRadius: px(38), border: px(1) + " solid " + line
+            })
+          }));
           var tileNodes = appItems.map(function (app, i) {
             var focused = vm.zone === "shelf" && vm.index === i;
+            var lineNo = gridHome ? Math.floor(i / perLine) - firstLine : 0;
+            if (lineNo < 0 || lineNo > 2) return null;
+            if (!gridHome && (i * step < offset - 2 * step || i * step > offset + 1920 + step)) return null;
             var label = appDisplayName(app), art = vm.tileArtwork(app);
             var isWide = art && art.wide;
-            var visual = box(8, 12, 308, 173, {
+            var visual = box(8, 12, six ? 277 : 308, six ? 159 : 173, {
               borderRadius: px(24),
               backgroundColor: appColor(label),
               backgroundImage: isWide ? "url(\"" + art.src + "\")" : "none",
@@ -2236,7 +2367,7 @@
             if (art && !isWide) {
               tileInner.push(h("div", {
                 key: "ic",
-                style: box(104, 22, 100, 100, {
+                style: box(six ? 89 : 104, six ? 15 : 22, 100, 100, {
                   borderRadius: px(22),
                   backgroundImage: "url(\"" + art.src + "\")",
                   backgroundSize: "contain",
@@ -2244,28 +2375,28 @@
                   backgroundRepeat: "no-repeat"
                 })
               }));
-              tileInner.push(text("lbl", 14, 130, 280, 32, 23, label, { textAlign: "center", fontWeight: "700" }));
+              tileInner.push(text("lbl", 14, six ? 115 : 130, six ? 249 : 280, 32, 23, label, { textAlign: "center", fontWeight: "700" }));
             }
             var content = [h("div", { key: "vis", attrs: { "class": "veil-tile" }, style: visual }, tileInner)];
-            if (!art) content.push(text("lbl", 20, 76, 284, 42, 30, label, { textAlign: "center", fontWeight: "700" }));
+            if (!art) content.push(text("lbl", 20, six ? 68 : 76, six ? 253 : 284, 42, 30, label, { textAlign: "center", fontWeight: "700" }));
             if (focused) {
               content.push(h("div", {
                 key: "acc-bar",
-                style: box(130, 198, 64, 5, { borderRadius: px(3), backgroundColor: accent })
+                style: box(six ? 115 : 130, six ? 183 : 198, 64, 5, { borderRadius: px(3), backgroundColor: accent })
               }));
             }
-            return button("app-" + app.appId, label, i * step, 0, 324, 214, focused, function () {
+            return button("app-" + app.appId, label, (gridHome ? i % perLine : i) * step, lineNo * rowHeight, six ? 294 : 324, 214, focused, function () {
               vm.zone = "shelf"; vm.index = i; vm.select();
             }, content);
           });
           nodes.push(h("div", {
             key: "dock-vp",
-            style: box(0, dockTop + 44, 1920, 256, { overflow: "hidden" })
+            style: box(six ? 42 : 0, dockTop + 44, six ? 1836 : 1920, gridHome ? 716 : 256, { overflow: "hidden" })
           }, [
             h("div", {
               key: "dock-track",
               attrs: { "class": "veil-track" },
-              style: box(56, 10, 1840, 228, {
+              style: box(six ? 14 : gridHome ? 126 : 56, 10, 1840, gridHome ? 700 : 228, {
                 overflow: "visible",
                 transform: "translateX(" + px(-offset) + ")"
               })
@@ -2275,6 +2406,8 @@
           // 5-column scrollable grid for All Apps / Edit
           var gridRowOffset = Math.max(0, Math.floor(appSelected / 5) - 2) * 230;
           var gridNodes = appItems.map(function (app, i) {
+            var rowStart = Math.floor(i / 5) * 230 - gridRowOffset;
+            if (rowStart < -230 || rowStart > 920) return null;
             var focused = vm.zone === "shelf" && vm.index === i;
             var label = appDisplayName(app), art = vm.tileArtwork(app);
             var isWide = art && art.wide;
@@ -2329,7 +2462,7 @@
         // Utility Views (Inputs 4-col grid, TV, Preferences, About, Wallpaper, Saver)
         var items = this.list();
         var title = {
-          inputs: "Inputs", tv: "TV", prefs: "Home Preferences",
+          inputs: "Inputs", tv: "TV", prefs: "Home Preferences", display: "Display & performance",
           about: "About Home · VIDAA", backgrounds: "Wallpaper", savers: "Screen Saver"
         }[this.view] || "";
         nodes.push(text("util-title", 64, 152, 1500, 74, 58, title, { fontWeight: "700" }));
@@ -2358,7 +2491,7 @@
         var stackNodes = nodes.splice(stackStart);
         nodes.push(h("div", {
           key: "home-stack", attrs: { "class": "veil-track" },
-          style: box(0, 0, 1920, 1080, { overflow: "visible", transform: "translateY(" + px(-stackShift) + ")" })
+          style: box(0, 0, 1920, 1080, { overflow: "visible", transform: "none" })
         }, stackNodes));
       }
 
@@ -2436,11 +2569,11 @@
         nodes.push(text("status", 500, 1026, 1356, 28, 19, this.status, { textAlign: "right", color: "#ffd9b8" }));
       }
       return h("div", {
-        attrs: { id: "owner-native-home" },
+        attrs: { id: "owner-native-home", "class": this.lite || !this.motion ? "veil-static" : "" },
         style: {
           position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
           overflow: "hidden", backgroundColor: playingWallpaper ? "transparent" : theme.bg,
-          fontFamily: "Arial, Helvetica, sans-serif", color: ink
+          fontFamily: "Inter, Roboto, Helvetica Neue, Arial, sans-serif", color: ink
         }
       }, nodes);
     };

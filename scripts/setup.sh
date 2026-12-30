@@ -68,7 +68,7 @@ bash scripts/deploy.sh || stop "State uncertain. Do not retry. Follow docs/RECOV
 echo 'Test Home, app launch and return, HDMI input and volume with your physical remote.'
 ask 'Did all four checks pass? [yes/no]'
 if [[ "$answer" == yes ]]; then
-  echo 'For phone pairing see docs/INSTALL.md. Optional support: https://github.com/avinavrawal/vidaa-clean-home-plus/blob/main/DONATE.md'
+  echo 'For phone pairing see docs/INSTALL.md. Optional support: https://github.com/rawnav/vidaa-clean-home-plus/blob/main/DONATE.md'
 else
   stop "See docs/RECOVERY.md. Do not repeat the installation."
 fi

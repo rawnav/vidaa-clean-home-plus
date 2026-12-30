@@ -17,8 +17,8 @@ form.addEventListener('submit', event => {
     next.href = 'docs/INSTALL.md#before-a-tv-install';
     next.textContent = 'See setup requirements';
   } else {
-    summary.textContent = 'This model and software version are outside the reference profile. Use the demos and request a compatibility review before attempting deployment.';
-    next.href = 'https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml';
+    summary.textContent = 'This model and software version are outside the reference profile. Use the browser edition above and request a review before native deployment.';
+    next.href = 'https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml';
     next.textContent = 'Request a compatibility review';
   }
 

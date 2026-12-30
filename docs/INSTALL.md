@@ -1,8 +1,12 @@
 # Set up Clean Home Plus
 
+## Choose an edition
+
+For a web shortcut on a compatible TV, [open the browser edition](https://rawnav.github.io/vidaa-clean-home-plus/) and [pin it to Home](TV-BROWSER.md). You can stop there. The remaining instructions cover the experimental native launcher only.
+
 ## Try the demos first
 
-[Download the ZIP](https://github.com/avinavrawal/vidaa-clean-home-plus/archive/refs/heads/main.zip), extract it and open **start.html**. Try either demo and check your TV model and software version locally. If you see source code, extract the archive and open the HTML file in a browser instead of viewing it on GitHub.
+[Download the ZIP](https://github.com/rawnav/vidaa-clean-home-plus/archive/refs/heads/main.zip), extract it and open **start.html**. Try either demo and check your TV model and software version locally. If you see source code, extract the archive and open the HTML file in a browser instead of viewing it on GitHub.
 
 ## Check your setup locally
 
@@ -42,7 +46,7 @@ Stop here unless **all** of these are true.
 - [ ] You reviewed the generated Home module and verified the local build. The backup, paths and recovery plan match this device.
 - [ ] You have no conflicting installation in the shared server and backup directories. Deployment can overwrite existing server files and stop a running service. This procedure supports first installs only.
 
-If anything is missing, stay with the demo and [request help](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml). Never post a bundle or credentials.
+If anything is missing, stay with the demo and [request help](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml). Never post a bundle or credentials.
 
 ## First install
 
@@ -77,4 +81,4 @@ You need the TV’s private IPv4 address, SSH port and absolute path to your exi
 | Empty rows | Check the source app, account and playback progress. Metadata needs your own configured keys. |
 | Home is blank or the command failed | Preserve the backup and recovery session. [Review recovery](RECOVERY.md) before doing anything else. |
 
-If the setup helped, [support ongoing development](../DONATE.md) or [share your results](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml).
+If the setup helped, [support ongoing development](../DONATE.md) or [share your results](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml).

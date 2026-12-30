@@ -23,6 +23,8 @@ body:
       label: How far did you get?
       options:
         - Checking compatibility before making any changes
+        - Browser edition (website or bookmark)
+        - Browser edition (remote navigation)
         - Offline demo
         - Local source check
         - Private build

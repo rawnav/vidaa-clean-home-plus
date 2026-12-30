@@ -1,12 +1,16 @@
 # Is my TV compatible?
 
+**Browser edition** · [Open the web launcher](https://rawnav.github.io/vidaa-clean-home-plus/) in a modern TV browser. Use [Add to Home or a bookmark](TV-BROWSER.md) where available. This works independently of the native profile check. Support for remote keys and streaming varies.
+
+## Native edition
+
 Open Settings and look for About, Support or System Information. Note the retail model and full software version. Keep the serial number private.
 
 | What you have | What to do |
 | --- | --- |
 | A desktop browser | [Try both demos](../README.md#try-it-on-your-computer) without a TV. |
 | Toshiba 55M650ME with V0000.09.09C.P0930 | This is the maintainer's reference for this fork. Review the additional requirements below. |
-| Another model or software version, including a newer update | Stop before deployment. [Request a review](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml). |
+| Another model or software version, including a newer update | Stop before deployment. [Request a review](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml). |
 | Android TV, Google TV, Fire TV or Roku | The native VIDAA launcher does not apply. |
 
 ## What the reference means

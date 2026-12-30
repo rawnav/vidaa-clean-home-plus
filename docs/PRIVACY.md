@@ -1,5 +1,7 @@
 # Privacy and reporting
 
+The [browser edition](TV-BROWSER.md) loads static files from GitHub Pages. Layouts and web shortcuts are local to that browser. Guest mode does not isolate service accounts or clear browsing history. Do not save token-bearing URLs.
+
 The offline demos use fictional titles. Open them directly from disk. The phone demo never sends commands to a TV.
 
 On a real TV the control server can store viewing history, media URLs, pairing credentials and account tokens locally. Online integrations may contact metadata, weather and streaming providers. Keyboard dictation uses your phone's own keyboard service.

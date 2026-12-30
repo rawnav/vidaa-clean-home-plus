@@ -69,6 +69,63 @@ assert.match(ui.status,/Video/);component.beforeDestroy.call(ui);
 assert.equal(e.listeners.get('key-down').size,0);assert.equal(e.listeners.get('key-up').size,0);
 assert.equal(e.messages.size,0);
 
+// Verify the TV-specific settings and rendering without a physical device.
+const perf=environment(Array.from({length:25},(_,i)=>({appId:'id'+i,appName:'App '+i})));
+vm.runInNewContext(bundles['home.js'],perf.context);
+const panel=perf.root._V_M_.launcher().route[0].component;
+const display=instance(panel);
+let fetched=0;
+display.fetchStremioLibrary=()=>{fetched++};
+panel.mounted.call(display);
+assert.equal(fetched,1);
+display.show('prefs');display.index=6;display.select();
+assert.equal(display.view,'display');
+display.select();assert.equal(display.lite,true);
+display.index=6;display.select();assert.equal(display.appsOnly,true);
+display.fetchWatchData();assert.equal(fetched,1,'Apps only does not poll viewing integrations');
+const next=instance(panel);
+assert.ok(next.lite && next.appsOnly,'Layout survives reload');
+display.favorites=display.apps.map(a=>a.appId);
+display.show('home');
+const flatten=n=>!n||typeof n!=='object'?[]:Array.isArray(n)?n.flatMap(flatten):[n,...flatten(n.children)];
+const renderKeys=()=>flatten(panel.render.call(display,h)).map(n=>n.data?.key);
+assert.ok(renderKeys().includes('app-id0'));
+assert.ok(!renderKeys().includes('app-id18'));
+for(let i=0;i<3;i++)display.handleKey(perf.K.DOWN);
+assert.equal(display.index,18);
+assert.ok(renderKeys().includes('app-id18'));
+assert.ok(!renderKeys().includes('app-id0'));
+display.show('display');display.index=6;display.select();
+assert.equal(fetched,2);display.show('home');
+const records=Array.from({length:20},(_,i)=>({kind:'media',title:'Title '+i,meta:'TMDB 8.0',key:'m'+i,logo:'image'+i}));
+display.rows=[{title:'First',id:'first',items:records.slice(0,6)},{title:'Second',id:'next',items:records.slice(6)}];
+display.watchItems=records; display.zone='watch';display.rowIdx=1;display.index=9;
+assert.ok(renderKeys().includes('hero-meta'));
+assert.ok(!renderKeys().includes('dock-vp'));
+const job=id=>perf.timers.get(id).fn();
+display.scheduleLogos();job(display._logoTimer);
+assert.equal(Object.keys(display._pendingImages).length,2);
+let guard=0;
+while(Object.keys(display._pendingImages).length && ++guard<25){
+ const image=Object.values(display._pendingImages)[0].image;
+ image.naturalWidth=160;image.onload();
+}
+assert.ok(display.heroLogos.m15,'Visible logo beyond the original eight loads without a focus change');
+assert.equal(Object.keys(display._pendingImages).length,0);
+let notified=0;
+display.preloadImage('same',()=>notified++);display.preloadImage('same',()=>notified++);
+assert.equal(Object.keys(display._pendingImages).length,1);
+display._pendingImages.same.image.onload();
+assert.equal(notified,2);
+for(let i=0;i<40;i++){display.preloadImage('url'+i);display._pendingImages['url'+i].image.onload();}
+assert.equal(display._readyImages.length,24);
+display.preloadImage('hidden');perf.root.document.hidden=true;
+display._videoVisibility();
+assert.equal(Object.keys(display._pendingImages).length,0);
+assert.equal(perf.timers.has(display._clock),false);
+panel.beforeDestroy.call(display);
+console.log('Display settings, paged favourites, visible titles, bounded artwork and hidden timers passed.');
+
 // A new user may have no Netflix or other preferred regional apps.
 const local=environment([{appId:'30',appName:'Local Movies'},{appId:'164',appName:'App Store'}]);
 vm.runInNewContext(bundles['home.js'],local.context);

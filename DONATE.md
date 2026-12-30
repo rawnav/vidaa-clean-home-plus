@@ -8,8 +8,8 @@ Giving is optional. All features and guides are free.
 
 ## Help without donating
 
-- Star [the repository](https://github.com/avinavrawal/vidaa-clean-home-plus) so other owners can find it.
-- [Tell me which model you have](https://github.com/avinavrawal/vidaa-clean-home-plus/issues/new?template=compatibility.yml). A report about where you got stuck is useful too.
+- Star [the repository](https://github.com/rawnav/vidaa-clean-home-plus) so other owners can find it.
+- [Tell me which model you have](https://github.com/rawnav/vidaa-clean-home-plus/issues/new?template=compatibility.yml). A report about where you got stuck is useful too.
 - Share the [offline demo](README.md#try-it-on-your-computer) with another VIDAA owner.
 
 Please keep QR codes, private URLs, serial numbers and account details out of public posts.
