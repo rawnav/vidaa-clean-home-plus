@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import {assemble,privateOutput,verifiedStock,sha} from '../build.mjs';
+import {assemble,nativeHomeModule,privateOutput,verifiedStock,sha} from '../build.mjs';
 
 const home=`self.fixtureHome={route:[{path:'/Launcher',component:{name:'StockHome'}},{path:'/Other',component:{name:'Other'}}]};self._V_M_={launcher:function(){return self.fixtureHome;}};`;
 const saver=`self.fixtureSaver={route:[{path:'/ScreenSaver/ScreenMode',component:{name:'StockSaver'}}]};self._V_M_={'screen-saver':function(){return self.fixtureSaver;}};`;
@@ -16,7 +16,7 @@ assert.throws(()=>assemble(Buffer.from('broken {{{'),Buffer.from(saver),config))
 assert.throws(()=>assemble(Buffer.from(home),Buffer.from(saver),{...config,icons:{x:'https://invalid.test/icon.png'}}));
 
 function environment(apps=[{appId:'1',appName:'Netflix'},{appId:'2',appName:'YouTube'},{appId:'164',appName:'App Store'}],modern=false){
- const listeners=new Map(),messages=new Map(),saved=new Map(),launched=[],opened=[],timers=new Map();let timer=0,current='/Launcher';
+ const listeners=new Map(),messages=new Map(),saved=new Map(),launched=[],opened=[],changed=[],timers=new Map();let timer=0,current='/Launcher';
  const K={LEFT:37,RIGHT:39,UP:38,DOWN:40,ENTER:13,BACK:8,RETURN:27,SOURCE:1000};
  const sources=Array.from({length:7},(_,i)=>({sourceId:'source-'+i,name:'Input '+i}));
  const sdk={key:{KEYMAP:K},storage:{get:k=>saved.get(k),set:(k,v)=>saved.set(k,v)},
@@ -31,7 +31,7 @@ function environment(apps=[{appId:'1',appName:'Netflix'},{appId:'2',appName:'You
    assert.equal(key,modern?'getAppInfo':'getAppInfoByAppId');assert.equal(arg.checkRange,1);
    return {result:apps.find(a=>a.appId===arg.appId)};
   },
-   open:(...args)=>opened.push([module,...args]),invoke:()=>{}})}};
+   open:(...args)=>opened.push([module,...args]),invoke:(...args)=>changed.push([module,...args])})}};
  const root={innerWidth:1920,Image:class{},addEventListener:()=>{},removeEventListener:()=>{},
   _V_SDK_:{vre:{SDK:function(){return sdk;}},biz:{file:{PATH:{UI:1},exists:k=>saved.has(k),readSync:k=>saved.get(k),writeSync:(k,v)=>saved.set(k,v)}}},
   document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{},body:{
@@ -39,7 +39,7 @@ function environment(apps=[{appId:'1',appName:'Netflix'},{appId:'2',appName:'You
    removeEventListener:(name,fn)=>listeners.get(name)?.delete(fn)}}};
  const context={self:root,console,Date,Array,setInterval:()=>++timer,clearInterval:()=>{},
   setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimeout:id=>timers.delete(id)};
- return {root,context,sdk,K,listeners,messages,saved,launched,opened,timers,setRoute:p=>current=p};
+ return {root,context,sdk,K,listeners,messages,saved,launched,opened,changed,timers,setRoute:p=>current=p};
 }
 function instance(component){
  const result={...component.data(),$nextTick:f=>f()};
@@ -183,3 +183,70 @@ try{
  assert.throws(()=>privateOutput(path.join(p,'build'),p));
 }finally{fs.rmSync(temp,{recursive:true,force:true});}
 console.log('PASS: assembled Home/app/Home, grid, long OK, Store, empty media, nonpreferred apps, SDK failure fallback, saver assembly, private symlink rejection. Synthetic fixtures only.');
+
+// Exercise the native-only build through the host's physical key events.
+{
+ const apps=Array.from({length:16},(_,i)=>({appId:String(i+1),appName:'App '+(i+1)}));
+ apps.push({appId:'164',appName:'Store'},{appId:'206',appName:'Launcher'});
+ apps[0].icon='https://invalid.test/remote.png';
+ apps[1].icon='file:///icons/local.png';
+ const code=nativeHomeModule(Buffer.from(home)), tv=environment(apps);
+ assert.doesNotMatch(code,/fetch\s*\(|XMLHttpRequest|WebSocket|localhost|127\.0\.0\.1|OwnerVeilConfig|localStorage/);
+ vm.runInNewContext(code,tv.context);
+ const routes=tv.root._V_M_.launcher().route, cmp=routes[0].component, view=instance(cmp);
+ assert.equal(routes[1].component.name,'Other');
+ cmp.mounted.call(view);
+ function press(key,type='key-down') {
+   let consumed=false;
+   for(const fn of tv.listeners.get(type))fn({keyCode:tv.K[key],stopPropagation(){consumed=true;}});
+   return consumed;
+ }
+ function ok(){press('ENTER');press('ENTER','key-up');}
+ function render(){return cmp.render.call(view,h).children;}
+ const tiles=()=>render().filter(v=>v.data?.key?.startsWith('app-'));
+ assert.equal(tiles().length,12);
+ assert.equal(tiles()[0].children[0],'App 1');
+ tiles()[1].children[0].data.on.error();
+ assert.equal(tiles()[1].children[0],'App 2');
+ assert.equal(view.shelf().length,17);
+ assert.equal(view.shelf().at(-1).appId,'164');
+ assert.equal(press('BACK'),false);
+ press('DOWN');press('DOWN');assert.equal(view.index,12);
+ assert.equal(tiles().at(-1).data.key,'app-164');
+ ok();assert.equal(tv.launched.at(-1).appId,'13');
+ assert.equal(press('LEFT'),false);
+ cmp.deactivated.call(view);
+ assert.equal(tv.timers.size,0);
+ assert.equal(tv.messages.size,0);
+ for(const set of tv.listeners.values())assert.equal(set.size,0);
+ tv.setRoute('/Launcher');cmp.activated.call(view);
+ assert.equal(view.index,12);
+ press('SOURCE');press('RIGHT');ok();
+ assert.deepEqual(tv.changed.at(-1),['all-inputs','changeSourceTo','source-1','launcher']);
+ assert.throws(()=>view._platform.changeSource('absent'));
+ press('UP');press('RIGHT');ok();
+ assert.equal(JSON.stringify(tv.opened.at(-1)),JSON.stringify(['setting','settings',{vk:'T'}]));
+ press('RIGHT');ok();assert.equal(view.view,'prefs');
+ ok();assert.equal(view.profile,1);
+ press('DOWN');press('DOWN');press('DOWN');ok();
+ assert.equal(render().some(v=>v.data.key==='wallpaper'),false);
+ press('BACK');assert.equal(tiles().length,8);
+ press('ENTER');
+ const hold=[...tv.timers.entries()].find(([_,t])=>t.ms===650);
+ tv.timers.delete(hold[0]);hold[1].fn();
+ press('ENTER','key-up');assert.equal(view.actionApp.appId,'1');
+ press('DOWN');ok();
+ assert.equal(view.shelf()[0].appId,'2');
+ assert.equal(tv.launched.length,1);
+ const restored=instance(cmp);assert.equal(restored.profile,1);
+ assert.equal(restored.favorites[0],'2');
+ view.show('prefs');ok();assert.equal(view.profile,2);
+ assert.equal(instance(cmp).profile,1,'Guest changes stay out of SDK storage');
+ cmp.beforeDestroy.call(view);
+ assert.equal(tv.timers.size,0);
+ const unknown=environment();
+ delete unknown.sdk.key.KEYMAP.ENTER;
+ vm.runInNewContext(code,unknown.context);
+ assert.equal(unknown.root._V_M_.launcher().route[0].component.name,'StockHome');
+ console.log('PASS: native-only route, installed apps, source selection, settings, remote, local layouts and deactivation.');
+}

@@ -3,6 +3,7 @@ config.js
 
 # Built launcher bundles (device-specific; may contain your keys via OwnerVeilConfig)
 build/
+/native-home.module.js
 *.candidate.js
 candidate-*.js
 

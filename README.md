@@ -1,15 +1,18 @@
 # VIDAA Clean Home Plus
 
-**[Open on your TV](https://rawnav.github.io/vidaa-clean-home-plus/)** · [Pin it to Home](docs/TV-BROWSER.md) · [Native compatibility](docs/COMPATIBILITY.md)
+**[Build Native Home](docs/NATIVE-HOME.md)** · [Check compatibility](docs/COMPATIBILITY.md) · [Open the browser edition](https://rawnav.github.io/vidaa-clean-home-plus/)
 
-Open **https://rawnav.github.io/vidaa-clean-home-plus/** in the TV browser. Select **Add to Home** if available, or bookmark the page. Use the remote to arrange web shortcuts, switch between Home, Family and Guest, and choose your wallpaper or a low-resource layout.
+**Native Home** brings the browser layout to VIDAA’s own launcher. It uses the TV’s installed apps, inputs, settings and remote without a browser or server. The component builds offline. Hardware validation is pending.
 
 | Edition | What it gives you | What you need |
 | --- | --- | --- |
+| [Native Home](docs/NATIVE-HOME.md) | Installed app grid, HDMI and local layouts | A VIDAA host. Private assembly targets the reference Toshiba firmware only. No universal installer. |
 | [Browser](docs/TV-BROWSER.md) | Web shortcuts, local layouts, search, idle clock and Lite mode | A compatible TV browser. Streaming support varies. The TV still controls native apps, HDMI and the Home button. |
-| [Native](docs/INSTALL.md) | Installed apps, HDMI, Continue Watching and phone remote | The exact reference TV and firmware, a verified private build and independent recovery. Experimental. |
+| [Native Plus](docs/INSTALL.md) | Installed apps, HDMI, Continue Watching and phone remote | The exact reference TV and firmware, a verified private build and independent recovery. Experimental. |
 
 ## Native launcher
+
+The following settings and screenshots cover **Native Plus**. The [Native Home build](docs/NATIVE-HOME.md) is separate.
 
 In **Home Preferences → Display & performance** choose a six-tile or classic dock, switch to **Apps only** to skip movie feeds, hide the pairing QR or change clock, weather and title rotation settings. **Lite mode** pauses video wallpaper, motion, artwork colour sampling, weather and title rotation. Use Apps only and Lite together for the quietest Home screen.
 

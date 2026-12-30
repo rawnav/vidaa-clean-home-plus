@@ -46,6 +46,26 @@ export function validateMetadata(value={}){
 export function verifiedStock(home,saver,profile){
  for(const [name,data] of Object.entries({home,saver}))if(sha(data)!==profile.stock[name])throw Error('Unsupported '+name+' hash. Stop; do not change the profile to force installation.');
 }
+const src=n=>fs.readFileSync(path.join(root,n),'utf8');
+const launcher=n=>src('launcher/'+n);
+const license=()=>['LICENSE-SCOPE.md','LICENSE','LICENSE.alvidaa.txt','LICENSE.free-my-tv.txt','LICENSE.metal-fx.txt'].map(src).join('\n');
+
+// Standalone VIDAA component. Only the private CLI supplies an OEM prefix.
+// Keep all web code, metadata, media players and remote services out of this target.
+export function nativeHomeModule(home=Buffer.alloc(0)){
+ const image=fs.readFileSync(path.join(root,'web/summit.webp'));
+ const config=[
+  'self.CleanHomeConfig={storeAppId:"164"}',
+  'self.CleanHomeAdapter="current-show-apps-v1"',
+  'self.CleanHomeExcludedAppIds=["206"]',
+  'self.CleanHomeSummit="data:image/webp;base64,'+image.toString('base64')+'"'
+ ];
+ const modules=['native-platform.js','native-core.js','native-home.js','native-actions.js','native-entry.js'];
+ const code=['/*\n'+license()+'\n*/',home.toString(),...config,...modules.map(launcher)].join('\n;\n');
+ new vm.Script(code,{filename:'native-home.js'});
+ return code;
+}
+
 // Pure assembly is shared by the production build and synthetic bundle tests.
 // It is not an alternate installer; the CLI always verifies the fixed profile first.
 export function assemble(home,saver,configuration,options={}){
@@ -59,13 +79,10 @@ export function assemble(home,saver,configuration,options={}){
  const generated='self.CleanHomeConfig='+JSON.stringify(config)+';\nself.OwnerVeilConfig='+JSON.stringify(validateMetadata(options.metadata))+';\nself.OwnerDebug=false;\n'+
   'self.CleanHomeAdapter='+JSON.stringify(adapter)+';\nself.OwnerAssetBase='+JSON.stringify(base)+';\n'+
   'self.CleanHomeExcludedAppIds='+JSON.stringify(excluded)+';\n';
- const src=n=>fs.readFileSync(path.join(root,n),'utf8');
- const launcher=n=>src('launcher/'+n);
- const license=['LICENSE-SCOPE.md','LICENSE','LICENSE.alvidaa.txt','LICENSE.free-my-tv.txt','LICENSE.metal-fx.txt'].map(src).join('\n');
  const common=generated+launcher('native-media.js')+'\n;\n'+launcher('native-video.js');
  const homeParts=['native-platform.js','native-core.js','native-dock.js','native-actions.js','native-entry.js'];
  const bundles={
-  'home.js':'/*\n'+license+'\n*/\n'+home.toString()+'\n;\n'+common+'\n;\n'+homeParts.map(launcher).join('\n;\n'),
+  'home.js':'/*\n'+license()+'\n*/\n'+home.toString()+'\n;\n'+common+'\n;\n'+homeParts.map(launcher).join('\n;\n'),
  };
  if(!options.homeOnly)bundles['saver.js']=saver.toString()+'\n;\n'+common+'\n;\n'+launcher('native-saver.js');
  for(const [name,data] of Object.entries(bundles))new vm.Script(data,{filename:name});
